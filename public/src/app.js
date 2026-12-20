@@ -1,13 +1,9 @@
 import * as THREE from 'three';
 // const THREE = require('three');
 import { WEBGL } from './WebGL';
-import * as Ammo from './builds/ammo';
-import * as dat from 'dat.gui';
-// import {SVGLoader} from 'jsm/SVGLoader.js';
-// import './jsm/SVGLoader.js';
-import * as SVGLoader from './jsm/SVGLoader.js';
+import Ammo from './builds/ammo';
+import { SVGLoader } from './jsm/SVGLoader.js';
 
-// require('./jsm/SVGLoader.js');
 import {
   billboardTextures,
   boxTexture,
@@ -73,7 +69,6 @@ import {
   rotateCamera,
   launchHover,
 } from './resources/utils';
-import { AdditiveAnimationBlendMode } from 'three';
 
 export let cursorHoverObjects = [];
 
@@ -420,8 +415,6 @@ Ammo().then((Ammo) => {
 
       geometry.translate(xMid, 3, 0);
 
-      var textGeo = new THREE.BufferGeometry().fromGeometry(geometry);
-
       text = new THREE.Mesh(geometry, textMaterials);
       text.position.x = 0;
       text.position.z = -20;
@@ -464,9 +457,7 @@ Ammo().then((Ammo) => {
 
       geometry.translate(xMid, 0, 0);
 
-      var textGeo = new THREE.BufferGeometry().fromGeometry(geometry);
-
-      text = new THREE.Mesh(textGeo, textMaterials);
+      text = new THREE.Mesh(geometry, textMaterials);
       text.position.z = -20;
       text.position.y = 0.1;
       text.position.x = 2;
@@ -913,17 +904,12 @@ Ammo().then((Ammo) => {
   }
 
   function createTriangle(x, z) {
-    var geom = new THREE.Geometry();
     var v1 = new THREE.Vector3(4, 0, 0);
     var v2 = new THREE.Vector3(5, 0, 0);
     var v3 = new THREE.Vector3(4.5, 1, 0);
 
-    geom.vertices.push(v1);
-    geom.vertices.push(v2);
-    geom.vertices.push(v3);
-
-    geom.faces.push(new THREE.Face3(0, 1, 2));
-    geom.computeFaceNormals();
+    var geom = new THREE.BufferGeometry().setFromPoints([v1, v2, v3]);
+    geom.computeVertexNormals();
 
     var mesh = new THREE.Mesh(
       geom,
@@ -941,7 +927,6 @@ Ammo().then((Ammo) => {
     // instantiate a loader
     // console.log('loader',THREE.SVGLoader)
     // return;
-    const {SVGLoader} = THREE;
     const loader = new SVGLoader();
 
     // load a SVG resource

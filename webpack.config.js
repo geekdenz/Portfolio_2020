@@ -3,19 +3,21 @@ const CompressionPlugin = require('compression-webpack-plugin');
 
 module.exports = {
   entry: {
-    app: ['@babel/polyfill', './src/app.js'],
+    app: './src/app.js',
   },
   output: {
     path: path.resolve(__dirname, 'build'),
+    publicPath: '/build/',
     filename: 'app.bundle.js',
   },
   module: {
     rules: [
       {
-        test: /\.js?$/,
-        exclude: /node_modules/,
+        test: /\.js$/,
+        // src/builds holds the prebuilt ammo.js physics engine
+        exclude: [/node_modules/, path.resolve(__dirname, 'src/builds')],
         loader: 'babel-loader',
-        query: {
+        options: {
           presets: ['@babel/preset-env'],
         },
       },
@@ -23,20 +25,26 @@ module.exports = {
       {
         test: /\.(glsl|vs|fs|vert|frag)$/,
         exclude: /node_modules/,
-        use: ['raw-loader'],
+        type: 'asset/source',
       },
     ],
   },
+  resolve: {
+    // ammo.js only needs these when running in Node
+    fallback: { fs: false, path: false },
+  },
   plugins: [new CompressionPlugin()],
   devServer: {
-    contentBase: path.join(__dirname, ''),
-    compress: true,
-    watchContentBase: true,
+    static: {
+      directory: __dirname,
+      watch: {
+        ignored: ['**/node_modules/**', '**/.git/**', '**/build/**', '**/public/**'],
+      },
+    },
+    // Local only. To test from another device: npm run dev -- --host 0.0.0.0
+    host: 'localhost',
     port: 8080,
-    host: '0.0.0.0', //your ip address
-    disableHostCheck: true, //coment these out for prod
-  },
-  node: {
-    fs: 'empty',
+    open: true,
+    hot: true,
   },
 };

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-( function () {
+export const SVGLoader = ( function () {
 
 	class SVGLoader extends THREE.Loader {
 
@@ -2644,9 +2644,7 @@ import * as THREE from 'three';
 
 	}
 
-	THREE.SVGLoader = SVGLoader;
+	return SVGLoader;
 
 
 } )();
-
-// export const SVGLoader = THREE.SVGLoader;

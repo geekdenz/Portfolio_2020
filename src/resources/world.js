@@ -153,15 +153,17 @@ export function createLensFlare(x, y, z, xScale, zScale, boxTexture) {
 }
 
 export function addParticles() {
-  var geometry = new THREE.Geometry();
+  var vertices = [];
 
   for (let i = 0; i < 3000; i++) {
     var vertex = new THREE.Vector3();
     vertex.x = getRandomArbitrary(-1100, 1100);
     vertex.y = getRandomArbitrary(-1100, 1100);
     vertex.z = getRandomArbitrary(-1100, -500);
-    geometry.vertices.push(vertex);
+    vertices.push(vertex);
   }
+
+  var geometry = new THREE.BufferGeometry().setFromPoints(vertices);
 
   var material = new THREE.PointsMaterial({ size: 3 });
   particleSystemObject = new THREE.Points(geometry, material);
