@@ -69,8 +69,7 @@ export function createWorld() {
   //Setup the renderer
   renderer = new THREE.WebGLRenderer({ antialias: true });
   //renderer.setClearColor(0xbfd1e5);
-  renderer.setPixelRatio(window.devicePixelRatio);
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  fitToWindow();
   //renderer.shadowMap.type = THREE.BasicShadowMap;
   document.body.appendChild(renderer.domElement);
 
@@ -81,6 +80,33 @@ export function createWorld() {
   renderer.gammaOutput = true;
 
   renderer.shadowMap.enabled = true;
+}
+
+// Keep the canvas filling the window. Called every frame rather than on
+// 'resize', because a window can change size or scale without that event
+// reaching us, which leaves the scene covering only part of the screen.
+let fitted = { width: 0, height: 0, pixelRatio: 0 };
+
+export function fitToWindow() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const pixelRatio = Math.min(window.devicePixelRatio, 2);
+
+  // minimised or hidden windows can report a size of zero
+  if (!width || !height) return;
+  if (
+    width === fitted.width &&
+    height === fitted.height &&
+    pixelRatio === fitted.pixelRatio
+  )
+    return;
+  fitted = { width, height, pixelRatio };
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(width, height);
+  if (galaxyMaterial) galaxyMaterial.uniforms.uSize.value = 30 * pixelRatio;
 }
 
 export function glowingParticles() {
