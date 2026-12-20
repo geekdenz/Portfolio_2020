@@ -3,6 +3,9 @@ image: node:20-alpine
 variables:
   NODE_ENV: production
   LC_ALL: C.UTF-8
+  # Store artifacts uncompressed so Pages supports seeking in the video
+  FF_USE_FASTZIP: "true"
+  ARTIFACT_COMPRESSION_LEVEL: "fastest"
 
 before_script:
   - npm test

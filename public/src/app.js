@@ -653,6 +653,8 @@ Ammo().then((Ammo) => {
     video.muted = muted;
     video.playbackRate = speed;
     video.currentTime = from;
+    // autoplay is ignored for a video that isn't in the page, so start it here
+    video.play().catch((e) => console.warn('Video did not start:', e.message));
     // const geometry = new THREE.PlaneBufferGeometry(width, height);
     const texture = new THREE.VideoTexture(video);
 
@@ -1404,7 +1406,7 @@ Ammo().then((Ammo) => {
     //   -80,
     //   2.5,
     //   -70,
-    createVideoBillboard(-80, 2.5, -75, URL.siblingFinderVideo, 'https://youtu.be/_1YpyP6fyV8', Math.PI * 0.22, false, 1, 90); 
+    createVideoBillboard(-80, 2.5, -75, URL.siblingFinderVideo, 'https://youtu.be/_1YpyP6fyV8', Math.PI * 0.22, true, 1, 90);
 
     addParticles();
     glowingParticles();
