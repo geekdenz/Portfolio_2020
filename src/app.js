@@ -1518,7 +1518,7 @@ Ammo().then((Ammo) => {
 
     careerBoards.forEach((board) => {
       const [x, z] = board.position;
-      createBillboard(x, 2.5, z, careerBoardTexture(board), board.url, 0, {
+      createBillboard(x, 2.5, z, careerBoardTexture(board), board.url, board.rotation || 0, {
         x: 26,
         y: 13,
       });

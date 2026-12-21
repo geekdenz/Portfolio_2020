@@ -7,8 +7,9 @@ const YELLOW = '#ecaf36';
 const TEAL = '#24bd9b';
 const FONT = 'Roboto, Helvetica, Arial, sans-serif';
 
-// Newest first. Positions are on the southern half of the floor, facing the
-// camera, clear of the start area and the skills and timeline sections.
+// Newest first. Positions are [x, z] on the southern half of the floor, facing
+// the camera, clear of the start area and the skills and timeline sections.
+// The outer front boards are angled towards the middle so they read easily.
 export const careerBoards = [
   {
     company: 'FrogParking',
@@ -23,7 +24,7 @@ export const careerBoards = [
       'Windcave payment integrations',
     ],
     url: 'https://www.frogparking.com',
-    position: [-38, 48],
+    position: [-34, 44],
   },
   {
     company: 'NEC New Zealand',
@@ -36,7 +37,8 @@ export const careerBoards = [
       'Version endpoints for faster fault analysis',
     ],
     url: 'https://www.nec.co.nz',
-    position: [-66, 48],
+    position: [-70, 50],
+    rotation: Math.PI * 0.15,
   },
   {
     company: 'Trio Technology',
@@ -50,7 +52,7 @@ export const careerBoards = [
       'Vue.js, Laravel Inertia, PHP 8 and .NET',
     ],
     url: URL.LinkedIn,
-    position: [44, 48],
+    position: [38, 44],
   },
   {
     company: 'Innocraft (Matomo)',
@@ -62,7 +64,8 @@ export const careerBoards = [
       'Custom PHP framework and JavaScript',
     ],
     url: 'https://matomo.org',
-    position: [72, 48],
+    position: [72, 50],
+    rotation: Math.PI * -0.15,
   },
   {
     company: 'Manaaki Whenua',
@@ -78,7 +81,7 @@ export const careerBoards = [
       '    presented at FOSS4G Nottingham',
     ],
     url: URL.smap,
-    position: [-52, 76],
+    position: [-52, 80],
   },
   {
     company: 'Achievements',
@@ -91,7 +94,7 @@ export const careerBoards = [
       'Open-source contributor, including MapFish Print',
     ],
     url: 'https://www.hackerrank.com/profile/th_heuer',
-    position: [58, 76],
+    position: [55, 80],
   },
 ];
 
@@ -166,12 +169,17 @@ export function careerBoardTexture(board) {
 // Rows of the floor timeline, newest first. `logo` is a crop of the old
 // timeline image: [x, y, width, height].
 const timelineRows = [
+  {
+    name: 'Enable NZ',
+    note: 'Software Engineer: C#.NET, PIM systems, accessible websites',
+    years: '2025 - NOW',
+  },
   { name: 'FrogParking', note: 'now Nexity by Towne', years: '2025 - NOW' },
   { name: 'NEC New Zealand', years: '2025' },
   { logo: [183, 232, 500, 142], years: '2021 - 2024' },
   { name: 'Innocraft', note: 'Matomo', years: '2021' },
   { logo: [132, 467, 763, 142], years: '2010 - 2021' },
-  { logo: [326, 722, 374, 141], years: '2007 - 2010' },
+  { name: 'Unlimited Realities', years: '2007 - 2010' },
 ];
 
 export function timelineTexture(oldTimelineUrl) {
@@ -188,8 +196,10 @@ export function timelineTexture(oldTimelineUrl) {
     if (image.complete && image.naturalWidth) {
       ctx.drawImage(image, 535, 2, 924, 146, 535, 2, 924, 146);
     }
-    const top = 190;
-    const rowHeight = 148;
+    const top = 175;
+    // rows share the space below the heading, so more rows get smaller
+    const rowHeight = Math.min(148, (canvas.height - top - 8) / timelineRows.length);
+    const k = rowHeight / 148;
     timelineRows.forEach((row, i) => {
       const y = top + i * rowHeight;
       if (row.logo) {
@@ -200,17 +210,18 @@ export function timelineTexture(oldTimelineUrl) {
         }
       } else {
         ctx.fillStyle = '#ffffff';
-        ctx.font = `84px ${FONT}`;
-        ctx.fillText(row.name, 130, y + 80);
+        ctx.font = `${Math.round(84 * k)}px ${FONT}`;
+        ctx.fillText(row.name, 130, y + 80 * k);
         if (row.note) {
           ctx.fillStyle = '#bbbbbb';
-          ctx.font = `48px ${FONT}`;
-          ctx.fillText(row.note, 134, y + 130);
+          ctx.font = `${Math.round(48 * k)}px ${FONT}`;
+          // keep notes clear of the years column
+          ctx.fillText(row.note, 134, y + 130 * k, 1080 - 134 - 30);
         }
       }
       ctx.fillStyle = '#ffffff';
-      ctx.font = `100px ${FONT}`;
-      ctx.fillText(row.years, 1080, y + 100);
+      ctx.font = `${Math.round(100 * k)}px ${FONT}`;
+      ctx.fillText(row.years, 1080, y + 100 * k);
     });
     texture.needsUpdate = true;
   };
