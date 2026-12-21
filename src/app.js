@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 // const THREE = require('three');
 import { WEBGL } from './WebGL';
+import { createTour } from './resources/tour';
 import {
   careerBoards,
   careerBoardTexture,
@@ -1036,6 +1037,7 @@ Ammo().then((Ammo) => {
   }
 
   function moveBall() {
+    if (tour && tour.active) return;
     if (dragging) {
       dragBall();
       return;
@@ -1072,6 +1074,15 @@ Ammo().then((Ammo) => {
     physicsBody.setLinearVelocity(resultantImpulse);
   }
 
+  // ---- Guided tour ----
+  let tour = null;
+
+  function startTour() {
+    if (fpsMode) setFpsMode(false);
+    dragging = false;
+    tour.start();
+  }
+
   // ---- Mouse drag and FPS controls ----
   const canvas = () => renderer.domElement;
   const raycaster = new THREE.Raycaster();
@@ -1081,7 +1092,11 @@ Ammo().then((Ammo) => {
   let suppressNextClick = false;
   let fpsMode = false;
   let fpsYaw = 0;
-  let fpsPitch = -0.2;
+  let fpsPitch = -0.35;
+  // third-person camera: distance behind the ball and height of the point
+  // it looks at
+  const FPS_DISTANCE = 16;
+  const FPS_TARGET_HEIGHT = 3;
 
   function pointerRay(event) {
     const rect = canvas().getBoundingClientRect();
@@ -1114,7 +1129,7 @@ Ammo().then((Ammo) => {
   }
 
   function onPointerDown(event) {
-    if (fpsMode || event.button !== 0) return;
+    if (fpsMode || event.button !== 0 || (tour && tour.active)) return;
     pointerRay(event);
     if (raycaster.intersectObject(ballObject).length === 0) return;
     dragging = true;
@@ -1172,7 +1187,8 @@ Ammo().then((Ammo) => {
     if (Math.abs(event.movementX) > 300 || Math.abs(event.movementY) > 300) return;
     fpsYaw -= event.movementX * 0.0025;
     fpsPitch -= event.movementY * 0.0025;
-    fpsPitch = Math.max(-1.4, Math.min(1.4, fpsPitch));
+    // from nearly overhead to slightly upwards, without going under the floor
+    fpsPitch = Math.max(-1.3, Math.min(0.2, fpsPitch));
   }
 
   function onJump(event) {
@@ -1184,13 +1200,20 @@ Ammo().then((Ammo) => {
     body.setLinearVelocity(new Ammo.btVector3(v.x(), 20, v.z()));
   }
 
+  // third person: orbit behind the ball, facing where the mouse points
+  const fpsTarget = new THREE.Vector3();
+  const fpsLook = new THREE.Vector3();
   function updateFpsCamera() {
-    camera.position.set(
-      ballObject.position.x,
-      ballObject.position.y + 3.5,
-      ballObject.position.z
+    fpsLook.set(
+      -Math.sin(fpsYaw) * Math.cos(fpsPitch),
+      Math.sin(fpsPitch),
+      -Math.cos(fpsYaw) * Math.cos(fpsPitch)
     );
-    camera.rotation.set(fpsPitch, fpsYaw, 0, 'YXZ');
+    fpsTarget.copy(ballObject.position);
+    fpsTarget.y += FPS_TARGET_HEIGHT;
+    camera.position.copy(fpsTarget).addScaledVector(fpsLook, -FPS_DISTANCE);
+    camera.position.y = Math.max(camera.position.y, 1);
+    camera.lookAt(fpsTarget);
   }
 
   function updateFpsUi() {
@@ -1215,7 +1238,7 @@ Ammo().then((Ammo) => {
       const dir = new THREE.Vector3();
       camera.getWorldDirection(dir);
       fpsYaw = Math.atan2(-dir.x, -dir.z);
-      fpsPitch = -0.2;
+      fpsPitch = -0.35;
       canvas().requestPointerLock();
     } else {
       if (document.pointerLockElement) document.exitPointerLock();
@@ -1235,6 +1258,13 @@ Ammo().then((Ammo) => {
     document.addEventListener('mousemove', onMouseLook);
     document.addEventListener('keydown', onJump);
     document.addEventListener('pointerlockchange', updateFpsUi);
+
+    document.getElementById('top-controls').style.display = 'flex';
+    document.getElementById('tour-toggle').addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (tour.active) tour.stop();
+      else startTour();
+    });
 
     const toggle = document.getElementById('fps-toggle');
     toggle.addEventListener('click', (event) => {
@@ -1295,6 +1325,7 @@ Ammo().then((Ammo) => {
     }, 750);
 
     startButton.removeEventListener('click', startButtonEventListener);
+    document.getElementById('tour-start-button').disabled = true;
     setupMouseControls();
     // createBeachBall();
 
@@ -1327,7 +1358,9 @@ Ammo().then((Ammo) => {
       createBall();
     }
 
-    if (fpsMode) {
+    if (tour && tour.active) {
+      tour.update(deltaTime);
+    } else if (fpsMode) {
       updateFpsCamera();
     } else {
       //check to see if ball is on text to rotate camera
@@ -1352,6 +1385,11 @@ Ammo().then((Ammo) => {
           postloadDivs[i].style.visibility = 'visible'; // or
           postloadDivs[i].style.display = 'block';
         }
+        // start the tour if nobody has chosen within a minute
+        clearTimeout(autoTourTimer);
+        autoTourTimer = setTimeout(() => {
+          if (!startButton.disabled && !tourStartButton.disabled) startWithTour();
+        }, 60000);
       }
     }, 1000);
     //console.log("Loading complete");
@@ -1362,6 +1400,19 @@ Ammo().then((Ammo) => {
   };
 
   startButton.addEventListener('click', startButtonEventListener);
+  const tourStartButton = document.getElementById('tour-start-button');
+  let autoTourTimer = null;
+  function startWithTour(event) {
+    if (event) event.stopPropagation();
+    clearTimeout(autoTourTimer);
+    tourStartButton.removeEventListener('click', startWithTour);
+    tourStartButton.disabled = true;
+    startButton.disabled = true;
+    startButtonEventListener();
+    startTour();
+  }
+  tourStartButton.addEventListener('click', startWithTour);
+  startButton.addEventListener('click', () => clearTimeout(autoTourTimer));
 
   if (isTouchscreenDevice()) {
     document.getElementById('appDirections').innerHTML =
@@ -1375,6 +1426,8 @@ Ammo().then((Ammo) => {
   function start() {
     createWorld();
     createPhysicsWorld();
+    tour = createTour(camera);
+    tour.setup();
 
     createGridPlane();
     createBall();

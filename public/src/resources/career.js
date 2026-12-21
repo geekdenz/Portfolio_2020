@@ -15,7 +15,7 @@ export const careerBoards = [
     company: 'FrogParking',
     note: 'now Nexity by Towne',
     role: 'Full-stack Developer',
-    period: 'Nov 2025 - now',
+    period: 'Nov 2025 - 2026',
     lines: [
       'Parking solutions with C#.NET and Angular',
       'Solar kiosk hardware and software',
@@ -172,9 +172,9 @@ const timelineRows = [
   {
     name: 'Enable NZ',
     note: 'Software Engineer: C#.NET, PIM systems, accessible websites',
-    years: '2025 - NOW',
+    years: '2026 - NOW',
   },
-  { name: 'FrogParking', note: 'now Nexity by Towne', years: '2025 - NOW' },
+  { name: 'FrogParking', note: 'now Nexity by Towne', years: '2025 - 2026' },
   { name: 'NEC New Zealand', years: '2025' },
   { logo: [183, 232, 500, 142], years: '2021 - 2024' },
   { name: 'Innocraft', note: 'Matomo', years: '2021' },
