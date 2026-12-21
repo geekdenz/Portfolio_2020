@@ -114,7 +114,93 @@ function canvasTexture(canvas) {
   return texture;
 }
 
+// Phones held upright get narrower, taller boards with bigger wrapped text,
+// so a board that fills the screen width is still easy to read.
+export const narrowScreen = () => window.innerWidth < window.innerHeight;
+export const boardSize = () =>
+  narrowScreen() ? { x: 16, y: 20 } : { x: 26, y: 13 };
+
+// bullet points, with indented continuation lines joined onto their bullet
+function bullets(lines) {
+  const out = [];
+  lines.forEach((line) => {
+    if (line.startsWith('    ') && out.length) out[out.length - 1] += ' ' + line.trim();
+    else out.push(line.trim());
+  });
+  return out;
+}
+
+function wrap(ctx, text, width) {
+  const rows = [];
+  let row = '';
+  text.split(' ').forEach((word) => {
+    const next = row ? row + ' ' + word : word;
+    if (row && ctx.measureText(next).width > width) {
+      rows.push(row);
+      row = word;
+    } else row = next;
+  });
+  if (row) rows.push(row);
+  return rows;
+}
+
+function narrowBoardTexture(board) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1280;
+  const texture = canvasTexture(canvas);
+  const ctx = canvas.getContext('2d');
+  const pad = 56;
+  const width = canvas.width - pad * 2;
+
+  whenFontReady(() => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textBaseline = 'alphabetic';
+
+    let y = 110;
+    const header = [];
+    ctx.font = `bold 88px ${FONT}`;
+    wrap(ctx, board.company, width).forEach((t) =>
+      header.push([t, `bold 88px ${FONT}`, YELLOW, 100])
+    );
+    if (board.note) header.push([board.note, `52px ${FONT}`, '#bbbbbb', 66]);
+    ctx.font = `56px ${FONT}`;
+    wrap(ctx, board.role, width).forEach((t) =>
+      header.push([t, `56px ${FONT}`, TEAL, 68])
+    );
+    if (board.period) header.push([board.period, `56px ${FONT}`, '#ffffff', 68]);
+    const headerHeight = 40 + header.reduce((h, r) => h + r[3], 0);
+    ctx.fillStyle = '#1b1b1b';
+    ctx.fillRect(0, 0, canvas.width, headerHeight + 10);
+    y = 40;
+    header.forEach(([t, font, color, step]) => {
+      y += step;
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.fillText(t, pad, y - 14);
+    });
+
+    ctx.font = `58px ${FONT}`;
+    y = headerHeight + 100;
+    bullets(board.lines).forEach((line) => {
+      ctx.fillStyle = YELLOW;
+      ctx.fillRect(pad + 4, y - 34, 20, 20);
+      ctx.fillStyle = '#1b1b1b';
+      wrap(ctx, line, width - 60).forEach((t) => {
+        ctx.fillText(t, pad + 54, y);
+        y += 70;
+      });
+      y += 18;
+    });
+    texture.needsUpdate = true;
+  });
+
+  return texture;
+}
+
 export function careerBoardTexture(board) {
+  if (narrowScreen()) return narrowBoardTexture(board);
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 1024;
@@ -229,5 +315,31 @@ export function timelineTexture(oldTimelineUrl) {
   image.onload = () => whenFontReady(draw);
   image.src = oldTimelineUrl;
   whenFontReady(draw);
+  return texture;
+}
+
+// The skills logos with a row for game development added underneath.
+export function skillsTexture(skillsImageUrl) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 2048;
+  const texture = canvasTexture(canvas);
+  const ctx = canvas.getContext('2d');
+  const image = new Image();
+  image.onload = () =>
+    whenFontReady(() => {
+      const size = 1700;
+      ctx.drawImage(image, (canvas.width - size) / 2, 0, size, size);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `110px ${FONT}`;
+      ctx.fillText('Game Development', canvas.width / 2, 1860);
+      ctx.fillStyle = TEAL;
+      ctx.font = `72px ${FONT}`;
+      ctx.fillText('Godot 4, three.js, ammo.js physics', canvas.width / 2, 1980);
+      texture.needsUpdate = true;
+    });
+  image.src = skillsImageUrl;
   return texture;
 }

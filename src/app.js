@@ -5,6 +5,8 @@ import { createTour } from './resources/tour';
 import {
   careerBoards,
   careerBoardTexture,
+  boardSize,
+  skillsTexture,
   timelineTexture,
 } from './resources/career';
 import Ammo from './builds/ammo';
@@ -1566,15 +1568,12 @@ Ammo().then((Ammo) => {
     floatingLabel(35, 6.5, -70, ' How this\nwas made');
     // floatingLabel(44, 6.5, -70, '   How I \nmade this');
 
-    allSkillsSection(-50, 0.025, 20, 40, 40, boxTexture.allSkills);
+    allSkillsSection(-50, 0.025, 20, 40, 40, skillsTexture(boxTexture.allSkills));
     allSkillsSection(55, 0.025, -3, 60, 30, timelineTexture(inputText.activities));
 
     careerBoards.forEach((board) => {
       const [x, z] = board.position;
-      createBillboard(x, 2.5, z, careerBoardTexture(board), board.url, board.rotation || 0, {
-        x: 26,
-        y: 13,
-      });
+      createBillboard(x, 2.5, z, careerBoardTexture(board), board.url, board.rotation || 0, boardSize());
     });
 //    allSkillsSection(8.5, 0.025, 54, 7, 3.5, boxTexture.skrillex);
 //    allSkillsSection(9, 0.01, 45, 15, 15, boxTexture.edmText);
@@ -1670,6 +1669,12 @@ Ammo().then((Ammo) => {
     //   2.5,
     //   -70,
     createVideoBillboard(-80, 2.5, -75, URL.siblingFinderVideo, 'https://youtu.be/_1YpyP6fyV8', Math.PI * 0.22, true, 1, 90);
+    // Gravity Source, a game of mine, between the southern career boards
+    createVideoBillboard(2, 2.5, 66, URL.gravitySourceVideo, '', 0, true, 1, 0);
+    simpleText(2, 0.01, 77,
+      '       GRAVITY SOURCE\n' +
+      'Multiplayer arena game, Godot 4\n' +
+      '   plays in the browser', 1.25);
 
     addParticles();
     glowingParticles();

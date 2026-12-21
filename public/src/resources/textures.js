@@ -52,6 +52,7 @@ URL.oeWebsite = 'https://ourenvironment.scinfo.org.nz';
 URL.devTo =
   'https://dev.to/mrryanfloyd/create-an-interactive-3d-portfolio-website-that-stands-out-to-employers-47gc';
 URL.siblingFinderVideo = '../src/videos/sibling-finder-2021-04-26-1080p-muted.mp4';
+URL.gravitySourceVideo = '../src/videos/gravity-source-gameplay.mp4';
 
 const oe_v2 = '../src/jsm/oe_v2.webp';
 

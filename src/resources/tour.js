@@ -2,7 +2,7 @@
 // points so they fill the screen whatever its shape, then holds long enough
 // to read. Visitors can pause, step back and forward, or leave at any time.
 import * as THREE from 'three';
-import { careerBoards } from './career';
+import { careerBoards, boardSize } from './career';
 
 // corners of an upright sign: centre x/z, rotation, width, bottom and top y
 function sign(x, z, rotation, width, bottom, top) {
@@ -40,7 +40,10 @@ function careerStop(name, title) {
   const rotation = b.rotation || 0;
   return {
     title: title || b.company,
-    points: sign(x, z, rotation, 26, 5, 18),
+    points: (() => {
+      const size = boardSize();
+      return sign(x, z, rotation, size.x, 5, 5 + size.y);
+    })(),
     // on narrow screens the camera sits further back, so look down over
     // the boards in front
     from: (aspect) => facing(rotation, aspect < 1 ? 0.55 : 0.15),
@@ -102,8 +105,16 @@ const stops = [
   {
     title: 'Skills',
     points: [...floor(-70, -9, -30, 40)],
-    from: FROM_ABOVE,
+    // steep, so the boards to the south don't hide the bottom row
+    from: [0, 3, 1],
     seconds: 9,
+  },
+  {
+    title: 'Gravity Source',
+    text: 'A multiplayer arena game I made with Godot 4. It plays in the browser.',
+    points: [...sign(2, 66, 0, 30, 5, 20), ...floor(-12, 74, 16, 83)],
+    from: (aspect) => facing(0, aspect < 1 ? 0.6 : 0.35),
+    seconds: 12,
   },
   careerStop('Achievements'),
   {
