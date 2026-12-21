@@ -94,7 +94,8 @@ export function allSkillsSection(
   var geometry = new THREE.PlaneBufferGeometry(xScale, zScale);
 
   const loader = new THREE.TextureLoader(manager);
-  const texture = loader.load(boxTexture);
+  const texture =
+    boxTexture instanceof THREE.Texture ? boxTexture : loader.load(boxTexture);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.encoding = THREE.sRGBEncoding;

@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 // const THREE = require('three');
 import { WEBGL } from './WebGL';
+import {
+  careerBoards,
+  careerBoardTexture,
+  timelineTexture,
+} from './resources/career';
 import Ammo from './builds/ammo';
 import { SVGLoader } from './jsm/SVGLoader.js';
 
@@ -475,10 +480,11 @@ Ammo().then((Ammo) => {
     z,
     textureImage = billboardTextures.grassImage,
     urlLink,
-    rotation = 0
+    rotation = 0,
+    signSize = { x: 30, y: 15 }
   ) {
     const billboardPoleScale = { x: 1, y: 5, z: 1 };
-    const billboardSignScale = { x: 30, y: 15, z: 1 };
+    const billboardSignScale = { x: signSize.x, y: signSize.y, z: 1 };
 
     /* default texture loading */
     const loader = new THREE.TextureLoader(manager);
@@ -494,7 +500,10 @@ Ammo().then((Ammo) => {
       })
     );
 
-    const texture = loader.load(textureImage);
+    const texture =
+      textureImage instanceof THREE.Texture
+        ? textureImage
+        : loader.load(textureImage);
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearFilter;
     texture.encoding = THREE.sRGBEncoding;
@@ -528,7 +537,7 @@ Ammo().then((Ammo) => {
     billboardPole.position.z = z;
 
     billboardSign.position.x = x;
-    billboardSign.position.y = y + 10;
+    billboardSign.position.y = y + 2.5 + signSize.y / 2;
     billboardSign.position.z = z;
 
     /* Rotate Billboard */
@@ -1027,6 +1036,11 @@ Ammo().then((Ammo) => {
   }
 
   function moveBall() {
+    if (dragging) {
+      dragBall();
+      return;
+    }
+
     let scalingFactor = 20;
     let moveX = moveDirection.right - moveDirection.left;
     let moveZ = moveDirection.back - moveDirection.forward;
@@ -1045,10 +1059,193 @@ Ammo().then((Ammo) => {
     // no movement
     if (moveX == 0 && moveY == 0 && moveZ == 0) return;
 
+    // in FPS mode, keys move relative to where the camera is looking
+    if (fpsMode && (moveX || moveZ)) {
+      const sin = Math.sin(fpsYaw);
+      const cos = Math.cos(fpsYaw);
+      [moveX, moveZ] = [moveX * cos + moveZ * sin, moveZ * cos - moveX * sin];
+    }
+
     let resultantImpulse = new Ammo.btVector3(moveX, moveY, moveZ);
     resultantImpulse.op_mul(scalingFactor);
     let physicsBody = ballObject.userData.physicsBody;
     physicsBody.setLinearVelocity(resultantImpulse);
+  }
+
+  // ---- Mouse drag and FPS controls ----
+  const canvas = () => renderer.domElement;
+  const raycaster = new THREE.Raycaster();
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const dragTarget = new THREE.Vector3();
+  let dragging = false;
+  let suppressNextClick = false;
+  let fpsMode = false;
+  let fpsYaw = 0;
+  let fpsPitch = -0.2;
+
+  function pointerRay(event) {
+    const rect = canvas().getBoundingClientRect();
+    raycaster.setFromCamera(
+      {
+        x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        y: -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      },
+      camera
+    );
+  }
+
+  function updateDragTarget(event) {
+    pointerRay(event);
+    groundPlane.constant = -ballObject.position.y;
+    raycaster.ray.intersectPlane(groundPlane, dragTarget);
+  }
+
+  // roll the ball towards the pointer, so it still collides with things
+  function dragBall() {
+    const body = ballObject.userData.physicsBody;
+    const dx = dragTarget.x - ballObject.position.x;
+    const dz = dragTarget.z - ballObject.position.z;
+    const speed = Math.min(Math.hypot(dx, dz) * 6, 40);
+    const length = Math.hypot(dx, dz) || 1;
+    const vy = body.getLinearVelocity().y();
+    body.setLinearVelocity(
+      new Ammo.btVector3((dx / length) * speed, vy, (dz / length) * speed)
+    );
+  }
+
+  function onPointerDown(event) {
+    if (fpsMode || event.button !== 0) return;
+    pointerRay(event);
+    if (raycaster.intersectObject(ballObject).length === 0) return;
+    dragging = true;
+    suppressNextClick = true;
+    updateDragTarget(event);
+    canvas().setPointerCapture(event.pointerId);
+    document.body.style.cursor = 'grabbing';
+    event.preventDefault();
+  }
+
+  function onPointerMove(event) {
+    if (dragging) updateDragTarget(event);
+  }
+
+  function onPointerUp(event) {
+    if (!dragging) return;
+    dragging = false;
+    if (canvas().hasPointerCapture(event.pointerId)) {
+      canvas().releasePointerCapture(event.pointerId);
+    }
+    document.body.style.cursor = 'default';
+  }
+
+  function onPageClick(event) {
+    if (suppressNextClick) {
+      suppressNextClick = false;
+      return;
+    }
+    if (!fpsMode) {
+      launchClickPosition(event);
+    } else if (document.pointerLockElement === canvas()) {
+      // aim with the crosshair in the middle of the screen
+      const rect = canvas().getBoundingClientRect();
+      launchClickPosition({
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+      });
+    } else if (event.target === canvas()) {
+      canvas().requestPointerLock();
+    }
+  }
+
+  function onHover(event) {
+    if (fpsMode || dragging) return;
+    launchHover(event);
+    pointerRay(event);
+    if (raycaster.intersectObject(ballObject).length) {
+      document.body.style.cursor = 'grab';
+    }
+  }
+
+  function onMouseLook(event) {
+    if (!fpsMode || document.pointerLockElement !== canvas()) return;
+    // some browsers report occasional huge jumps while the mouse is locked
+    if (Math.abs(event.movementX) > 300 || Math.abs(event.movementY) > 300) return;
+    fpsYaw -= event.movementX * 0.0025;
+    fpsPitch -= event.movementY * 0.0025;
+    fpsPitch = Math.max(-1.4, Math.min(1.4, fpsPitch));
+  }
+
+  function onJump(event) {
+    if (!fpsMode || event.code !== 'Space') return;
+    event.preventDefault();
+    if (ballObject.position.y > 2.1) return; // only from the ground
+    const body = ballObject.userData.physicsBody;
+    const v = body.getLinearVelocity();
+    body.setLinearVelocity(new Ammo.btVector3(v.x(), 20, v.z()));
+  }
+
+  function updateFpsCamera() {
+    camera.position.set(
+      ballObject.position.x,
+      ballObject.position.y + 3.5,
+      ballObject.position.z
+    );
+    camera.rotation.set(fpsPitch, fpsYaw, 0, 'YXZ');
+  }
+
+  function updateFpsUi() {
+    const locked = document.pointerLockElement === canvas();
+    const toggle = document.getElementById('fps-toggle');
+    toggle.textContent = fpsMode ? 'FPS controls: on' : 'FPS controls: off';
+    toggle.classList.toggle('active', fpsMode);
+    document.getElementById('crosshair').style.display =
+      fpsMode && locked ? 'block' : 'none';
+    const hint = document.getElementById('fps-hint');
+    hint.style.display = fpsMode ? 'block' : 'none';
+    hint.textContent = locked
+      ? 'Mouse: look · WASD/arrows: move · Space: jump · Click: open link · Esc: free the mouse'
+      : 'Click the scene to look around, or click the button to turn FPS off';
+  }
+
+  function setFpsMode(on) {
+    fpsMode = on;
+    dragging = false;
+    if (on) {
+      // start looking the way the camera already faces
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      fpsYaw = Math.atan2(-dir.x, -dir.z);
+      fpsPitch = -0.2;
+      canvas().requestPointerLock();
+    } else {
+      if (document.pointerLockElement) document.exitPointerLock();
+      camera.up.set(0, 1, 0);
+    }
+    updateFpsUi();
+  }
+
+  function setupMouseControls() {
+    const el = canvas();
+    el.style.touchAction = 'none';
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerup', onPointerUp);
+    el.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('click', onPageClick);
+    document.addEventListener('mousemove', onMouseLook);
+    document.addEventListener('keydown', onJump);
+    document.addEventListener('pointerlockchange', updateFpsUi);
+
+    const toggle = document.getElementById('fps-toggle');
+    toggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setFpsMode(!fpsMode);
+    });
+    // pointer lock needs a mouse, so FPS mode is for desktops only
+    if (!isTouchscreenDevice() && 'requestPointerLock' in el) {
+      toggle.style.display = 'block';
+    }
+    updateFpsUi();
   }
 
   function renderFrame() {
@@ -1098,11 +1295,11 @@ Ammo().then((Ammo) => {
     }, 750);
 
     startButton.removeEventListener('click', startButtonEventListener);
-    document.addEventListener('click', launchClickPosition);
+    setupMouseControls();
     // createBeachBall();
 
     setTimeout(() => {
-      document.addEventListener('mousemove', launchHover);
+      document.addEventListener('mousemove', onHover);
     }, 1000);
   }
 
@@ -1130,8 +1327,12 @@ Ammo().then((Ammo) => {
       createBall();
     }
 
-    //check to see if ball is on text to rotate camera
-    rotateCamera(ballObject);
+    if (fpsMode) {
+      updateFpsCamera();
+    } else {
+      //check to see if ball is on text to rotate camera
+      rotateCamera(ballObject);
+    }
   }
 
   //document loading
@@ -1313,7 +1514,15 @@ Ammo().then((Ammo) => {
     // floatingLabel(44, 6.5, -70, '   How I \nmade this');
 
     allSkillsSection(-50, 0.025, 20, 40, 40, boxTexture.allSkills);
-    allSkillsSection(55, 0.025, -3, 60, 30, inputText.activities);
+    allSkillsSection(55, 0.025, -3, 60, 30, timelineTexture(inputText.activities));
+
+    careerBoards.forEach((board) => {
+      const [x, z] = board.position;
+      createBillboard(x, 2.5, z, careerBoardTexture(board), board.url, 0, {
+        x: 26,
+        y: 13,
+      });
+    });
 //    allSkillsSection(8.5, 0.025, 54, 7, 3.5, boxTexture.skrillex);
 //    allSkillsSection(9, 0.01, 45, 15, 15, boxTexture.edmText);
     // allSkillsSection(9, 0.01, 20, 21, 10.5, inputText.staticPortfolio);
@@ -1341,6 +1550,7 @@ Ammo().then((Ammo) => {
       'in the "links" section', 1);
     // createTextOnPlane(-42, 0.01, -53, inputText.bagholderBetsText, 20, 40);
     simpleText(9, 0.01, 5, instructionsText, 1.25);
+    simpleText(9, 0.01, 34, 'More experience\n  to the south', 1.25);
 
     simpleText(23, 0.01, -60, touchText, 1.5);
     simpleText(-50, 0.01, -5, 'SKILLS', 3);
